@@ -3,6 +3,32 @@
  * These tests perform live API calls to Autodesk Platform Services
  */
 
+/**
+ * This test file provides comprehensive integration testing for the DataManagementClient class,
+ * which handles data management operations within Autodesk Platform Services (APS).
+ * 
+ * Test Coverage:
+ * - Hub management: Retrieving and caching accessible hubs
+ * - Project management: Fetching projects within hubs with pagination
+ * - Folder operations: Getting folders and their contents
+ * - Item retrieval: Fetching individual items and their metadata
+ * - Search functionality: Searching for specific file types within folders
+ * - Hub type detection: Identifying different hub types (BIM360, ACC, Fusion Team, Personal)
+ * - Error handling: Network errors, authentication failures, and validation errors
+ * - Cache management: Testing caching behavior and cache invalidation
+ * 
+ * Test Flow:
+ * 1. Authentication setup with APS credentials
+ * 2. Sequential testing that builds on previous results (hub → project → folder → item)
+ * 3. Comprehensive validation of API responses and data structures
+ * 4. Error scenario testing with invalid inputs and network failures
+ * 
+ * Dependencies:
+ * - Requires APS_CLIENT_ID and APS_CLIENT_SECRET environment variables
+ * - Tests against live Autodesk Platform Services APIs
+ * - Uses Jest testing framework with integration test configuration
+ */
+
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from '@jest/globals';
 import { DataManagementClient, HubData, ProjectData, FolderData } from '../../clients/data-management-client.js';
 import { AuthenticationClient } from '../../clients/auth-client.js';

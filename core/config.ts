@@ -175,7 +175,7 @@ export class Configuration {
             // API Endpoints
             endpoints: {
                 base: 'https://developer.api.autodesk.com',
-                auth: 'https://developer.api.autodesk.com/authentication/v1',
+                auth: 'https://developer.api.autodesk.com/authentication/v2',
                 modelDerivative: 'https://developer.api.autodesk.com/modelderivative/v2',
                 dataManagement: 'https://developer.api.autodesk.com',
                 viewer: 'https://developer.api.autodesk.com/derivativeservice/v2'

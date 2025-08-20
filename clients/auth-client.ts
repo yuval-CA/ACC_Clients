@@ -174,7 +174,7 @@ export class AuthenticationClient {
                     callback(null, 0);
                 }
             } catch (error) {
-                this.logger.error('Auth callback error', error);
+                this.logger.error('Auth callback error', { error: error as Error });
                 callback(null, 0);
             }
         };
@@ -201,7 +201,7 @@ export class AuthenticationClient {
         this.logger.info('Fetching new access token', { scope: authScope });
 
         try {
-            const response = await this.httpClient.post('/authenticate', 
+            const response = await this.httpClient.post('/token', 
                 new URLSearchParams({
                     'client_id': id,
                     'client_secret': secret,
@@ -245,7 +245,7 @@ export class AuthenticationClient {
             return this.tokenInfo;
 
         } catch (error) {
-            this.logger.error('Failed to fetch access token', error);
+            this.logger.error('Failed to fetch access token', { error: error as Error });
             throw new AuthenticationError(
                 'Failed to authenticate with Autodesk services',
                 { originalError: error }
@@ -284,7 +284,7 @@ export class AuthenticationClient {
             try {
                 return await this._refreshWithRefreshToken();
             } catch (error) {
-                this.logger.warn('Refresh token failed, trying client credentials', error);
+                this.logger.warn('Refresh token failed, trying client credentials', { error: error as Error });
             }
         }
 
@@ -307,7 +307,7 @@ export class AuthenticationClient {
 
         this.logger.info('Refreshing token using refresh token');
 
-        const response = await this.httpClient.post('/authenticate',
+        const response = await this.httpClient.post('/token',
             new URLSearchParams({
                 'grant_type': 'refresh_token',
                 'refresh_token': this.tokenInfo.refresh_token,
@@ -348,35 +348,54 @@ export class AuthenticationClient {
     }
 
     /**
-     * Validates token by making test API call
+     * Validates token by making test API call     
+     * Validates a 2-legged token using the APS introspection endpoint.
+     * @param token The access token to validate. If not provided, the currently stored token will be used.
+     * @returns A promise that resolves to `true` if the token is active, otherwise `false`.
      */
     public async validateToken(token?: string): Promise<boolean> {
         const accessToken = token ?? this.tokenInfo?.access_token;
-        
+
         if (!accessToken) {
+            this.logger.warn('No token provided or stored for validation.');
             return false;
         }
 
+        // For the introspection endpoint, authentication is done via a Basic Auth header
+        // containing the URL-encoded client ID and client secret.
+        if (!this.clientId || !this.clientSecret) {
+            this.logger.warn('Cannot validate token: missing client credentials');
+            return false;
+        }
+
+        const credentials = `${encodeURIComponent(this.clientId)}:${encodeURIComponent(this.clientSecret)}`;
+        const base64Credentials = Buffer.from(credentials).toString('base64');
+
         try {
-            const response = await this.httpClient.get(
-                'https://developer.api.autodesk.com/userprofile/v1/users/@me',
+            const response = await this.httpClient.post<{ active: boolean }>(
+                'https://developer.api.autodesk.com/authentication/v2/introspect',
+                `token=${accessToken}`, // The token is sent in the form-encoded body
                 {
                     headers: {
-                        'Authorization': `Bearer ${accessToken}`
+                        'Authorization': `Basic ${base64Credentials}`,
+                        'Content-Type': 'application/x-www-form-urlencoded'
                     },
                     retryAttempts: 0,
-                    throwOnError: false
+                    throwOnError: true // Let the catch block handle API errors
                 }
             );
 
-            const isValid = response.isSuccess();
+            // A successful response will contain an "active" boolean property.
+            const isValid = response.data?.active === true;
             
             this.logger.debug('Token validation result', { isValid });
             
             return isValid;
 
         } catch (error) {
-            this.logger.error('Token validation error', error);
+            this.logger.error('Token validation failed due to an API error.', { error: error as Error });
+            // If the introspection call fails (e.g., due to network issues or invalid credentials),
+            // we can consider the token validation as failed.
             return false;
         }
     }

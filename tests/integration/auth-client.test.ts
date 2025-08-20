@@ -1,6 +1,30 @@
 /**
  * Integration tests for AuthenticationClient
  * These tests perform live API calls to Autodesk Platform Services
+ * 
+ * This test suite comprehensively validates the AuthenticationClient's integration
+ * with Autodesk Platform Services (APS) authentication APIs. It covers:
+ * 
+ * Core Authentication:
+ * - Token fetching with valid/invalid credentials
+ * - Scope-based authentication
+ * - Error handling for missing or invalid credentials
+ * 
+ * Token Management:
+ * - Token caching and retrieval
+ * - Automatic token refresh when expired
+ * - Token validation against APS
+ * - Expiry time calculations and management
+ * 
+ * Advanced Features:
+ * - Authorization header generation
+ * - Token refresh callbacks
+ * - Authentication state management
+ * - Concurrent token refresh handling
+ * - Viewer authentication callback support
+ * 
+ * The tests require valid APS_CLIENT_ID and APS_CLIENT_SECRET environment variables
+ * and perform actual API calls to verify real-world functionality.
  */
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from '@jest/globals';
@@ -96,14 +120,19 @@ describe('AuthenticationClient Integration Tests', () => {
         });
         
         it('should return null when no token is available', async () => {
+            // Clear any existing token first
+            authClient.clearAuthentication();
             const token = await authClient.getAccessToken(false);
             
             expect(token).toBeNull();
         });
         
         it('should auto-refresh expired token when autoRefresh is true', async () => {
-            // Set an expired token
-            authClient.setAccessToken('expired_token', -1);
+            // Set a token that expires in 1 second
+            authClient.setAccessToken('expired_token', 1);
+            
+            // Wait for token to expire
+            await new Promise(resolve => setTimeout(resolve, 1100));
             
             // Should trigger refresh
             const newToken = await authClient.getAccessToken(true);
@@ -195,7 +224,7 @@ describe('AuthenticationClient Integration Tests', () => {
                 clientId,
                 clientSecret,
                 scope,
-                onTokenRefresh: (tokenInfo) => {
+                onTokenRefresh: (tokenInfo: TokenInfo) => {
                     callbackCalled = true;
                     callbackTokenInfo = tokenInfo;
                 }
@@ -229,8 +258,11 @@ describe('AuthenticationClient Integration Tests', () => {
         });
         
         it('should handle concurrent token refresh attempts', async () => {
-            // Set expired token to trigger refresh
-            authClient.setAccessToken('expired', -1);
+            // Set a token that expires in 1 second
+            authClient.setAccessToken('expired', 1);
+            
+            // Wait for token to expire
+            await new Promise(resolve => setTimeout(resolve, 1100));
             
             // Trigger multiple concurrent refreshes
             const promises = [
